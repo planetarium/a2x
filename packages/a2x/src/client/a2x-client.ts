@@ -45,7 +45,7 @@ import {
   detectProtocolVersion,
   selectAgentInterface,
 } from './agent-card-resolver.js';
-import { getResponseParser } from './response-parser.js';
+import { getResponseParser, parseSendMessageResult } from './response-parser.js';
 import type { ResponseParser } from './response-parser.js';
 import { parseSSEStream } from './sse-parser.js';
 import type { AuthProvider } from './auth-provider.js';
@@ -844,7 +844,7 @@ export class A2XClient {
       onTransport,
       (generation) => { authGeneration = generation; },
     );
-    const task = this._parser!.parseTask(result);
+    const task = parseSendMessageResult(result, this._resolved!.version);
     // Spec a2a-v0.3 §TaskState / a2a-v1.0 §TASK_STATE_AUTH_REQUIRED:
     // an auth failure surfaces as a Task in `auth-required` state.
     // Refresh credentials once and retry; the same condition on the
@@ -856,7 +856,7 @@ export class A2XClient {
       formatted,
       onTransport,
     );
-    return this._parser!.parseTask(retryResult);
+    return parseSendMessageResult(retryResult, this._resolved!.version);
   }
 
   private async *_sendMessageStreamOnce(

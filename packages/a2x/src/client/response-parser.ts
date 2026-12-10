@@ -9,8 +9,9 @@ import type {
   TaskArtifactUpdateEvent,
 } from '../types/task.js';
 import { TaskState, TASK_STATE_TO_V10 } from '../types/task.js';
-import type { Role } from '../types/common.js';
+import type { Message, Role } from '../types/common.js';
 import { V10_ROLE_TO_INTERNAL } from '../types/common.js';
+import { InvalidAgentResponseError } from '../types/errors.js';
 import type { ProtocolVersion } from './agent-card-resolver.js';
 
 // ─── Reverse map: v1.0 UPPER_SNAKE_CASE → internal lowercase TaskState ───
@@ -230,4 +231,33 @@ const parsers: Record<ProtocolVersion, ResponseParser> = {
 
 export function getResponseParser(version: ProtocolVersion): ResponseParser {
   return parsers[version];
+}
+
+/** Normalize unary send replies to the client's Task return type. */
+export function parseSendMessageResult(raw: unknown, version: ProtocolVersion): Task {
+  const parser = getResponseParser(version);
+  const envelope = version === '1.0' ? raw as { task?: Task; message?: Message } | null : null;
+  if (envelope?.task != null && envelope.message != null) {
+    throw new InvalidAgentResponseError('SendMessage returned both a task and a message');
+  }
+
+  // v0.3 replies and some v1.0 peers send the resource directly.
+  const task = envelope?.task ?? raw as Task | null;
+  if (envelope?.message == null && task?.status) return parser.parseTask(task);
+
+  const message = envelope?.message ?? raw as Message | null;
+  if (
+    envelope?.task == null &&
+    typeof message?.messageId === 'string' &&
+    typeof message.role === 'string' &&
+    Array.isArray(message.parts)
+  ) {
+    return parser.parseTask({
+      id: message.taskId || message.messageId,
+      contextId: message.contextId,
+      status: { state: TaskState.COMPLETED, message },
+    });
+  }
+
+  throw new InvalidAgentResponseError('SendMessage response is missing a task or message');
 }

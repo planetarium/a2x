@@ -1376,8 +1376,8 @@ describe('A2XClient auth integration', () => {
     const mockFetch = vi.fn().mockImplementation(() => {
       callCount++;
       const body = callCount === 1
-        ? createJsonRpcSuccess(authRequiredTask)
-        : createJsonRpcSuccess(TASK_RESULT);
+        ? createJsonRpcSuccess({ task: authRequiredTask })
+        : createJsonRpcSuccess({ task: TASK_RESULT });
       return Promise.resolve({
         ok: true,
         status: 200,
@@ -1411,10 +1411,12 @@ describe('A2XClient auth integration', () => {
       authProvider,
     });
 
-    await client.sendMessage({
+    const task = await client.sendMessage({
       message: { role: 'user', parts: [{ text: 'Hello' }] },
     });
 
+    expect(task.id).toBe(TASK_RESULT.id);
+    expect(task.status.state).toBe(TaskState.COMPLETED);
     expect(mockFetch).toHaveBeenCalledTimes(2);
     const secondCallHeaders = mockFetch.mock.calls[1][1].headers;
     expect(secondCallHeaders['x-api-key']).toBe('new-key');

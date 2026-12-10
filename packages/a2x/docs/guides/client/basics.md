@@ -49,7 +49,7 @@ console.log(task.status.message?.parts);  // agent's reply parts
 
 `sendMessage()` is **unary**: one request, one response. It blocks until the task completes (or fails).
 
-The return value is a full `Task` object with status, artifacts, and the agent's final message. See the API reference for the exact shape.
+`sendMessage()` returns a `Task`. For an A2A v1.0 `{ task }` reply, it unwraps the task and preserves its artifacts. For a direct message (v1.0 `{ message }` or v0.3 `kind: "message"`), the client represents the reply as a completed task. Read the message, including its parts and metadata, from `task.status.message`. When the message includes a `taskId`, the client uses it as `task.id`. Otherwise, `task.id` is the reply's `messageId` and is local to this representation. Poll or cancel only with a task ID supplied by the agent.
 
 ## Get or cancel an existing task
 
