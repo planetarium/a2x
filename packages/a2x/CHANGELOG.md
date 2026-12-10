@@ -1,5 +1,21 @@
 # @a2x/sdk
 
+## 0.25.2
+
+### Patch Changes
+
+- [#271](https://github.com/planetarium/a2x/pull/271) [`12c6885`](https://github.com/planetarium/a2x/commit/12c6885c8c2189c3e81841e64673efb66a1bc190) Thanks [@longfin](https://github.com/longfin)! - Omit the v0.3-only `metadata` parameter from v1.0 `GetTask` requests over JSON-RPC and HTTP+JSON.
+
+- [#271](https://github.com/planetarium/a2x/pull/271) [`76a028b`](https://github.com/planetarium/a2x/commit/76a028b614a5d5e719af232d88a3c686cf89607f) Thanks [@longfin](https://github.com/longfin)! - Fix `A2XClient.sendMessage()` throwing on A2A v1.0 task and message responses. Direct replies are available in the returned task's `status.message` for both v1.0 and v0.3 agents.
+
+- [#271](https://github.com/planetarium/a2x/pull/271) [`f618926`](https://github.com/planetarium/a2x/commit/f6189267762eb246fbc18462c303e5d318a9f3bc) Thanks [@longfin](https://github.com/longfin)! - Preserve zero-byte file attachments when reading A2A v0.3 replies.
+
+- [#271](https://github.com/planetarium/a2x/pull/271) [`12c6885`](https://github.com/planetarium/a2x/commit/12c6885c8c2189c3e81841e64673efb66a1bc190) Thanks [@longfin](https://github.com/longfin)! - Return `TaskNotFoundError` for v1.0 send and stream requests that reference an unknown task ID.
+
+- [#271](https://github.com/planetarium/a2x/pull/271) [`12c6885`](https://github.com/planetarium/a2x/commit/12c6885c8c2189c3e81841e64673efb66a1bc190) Thanks [@longfin](https://github.com/longfin)! - Generate a message ID when JavaScript callers omit it from a send or stream request, and reuse it for authentication retries.
+
+- [#271](https://github.com/planetarium/a2x/pull/271) [`12c6885`](https://github.com/planetarium/a2x/commit/12c6885c8c2189c3e81841e64673efb66a1bc190) Thanks [@longfin](https://github.com/longfin)! - Return the A2A v1.0 response envelope from the JSON-RPC `SendMessage` method.
+
 ## 0.25.1
 
 ### Patch Changes
