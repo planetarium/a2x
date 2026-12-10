@@ -61,7 +61,7 @@ jobs:
           - os: ubuntu-latest
             label: linux-x64
             target: node22-linux-x64
-          - os: macos-14
+          - os: macos-15
             label: macos-arm64
             target: node22-macos-arm64
     runs-on: ${{ matrix.os }}

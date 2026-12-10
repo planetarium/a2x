@@ -38,6 +38,7 @@ When the selected v1.0 interface declares `tenant`, the HTTP+JSON adapter uses t
 ```ts
 const task = await client.sendMessage({
   message: {
+    messageId: crypto.randomUUID(),
     role: 'user',
     parts: [{ text: 'Summarize the attached log.' }],
   },
@@ -47,9 +48,11 @@ console.log(task.status.state);           // 'completed'
 console.log(task.status.message?.parts);  // agent's reply parts
 ```
 
+Create a new `messageId` for each new message. Reuse that ID if retrying the same message. For JavaScript callers that omit the ID, the SDK generates one per send and reuses it across authentication retries.
+
 `sendMessage()` is **unary**: one request, one response. It blocks until the task completes (or fails).
 
-The return value is a full `Task` object with status, artifacts, and the agent's final message. See the API reference for the exact shape.
+`sendMessage()` returns a `Task`. For an A2A v1.0 `{ task }` reply, it unwraps the task and preserves its artifacts. For a direct message (v1.0 `{ message }` or v0.3 `kind: "message"`), the client represents the reply as a completed task. Read the message, including its parts and metadata, from `task.status.message`. When the message includes a `taskId`, the client uses it as `task.id`. Otherwise, `task.id` is the reply's `messageId` and is local to this representation. Poll or cancel only with a task ID supplied by the agent.
 
 ## Get or cancel an existing task
 
@@ -61,6 +64,10 @@ const canceled = await client.cancelTask('task-abc123');
 ```
 
 `task-abc123` is the `id` from the task you previously submitted. This is how you poll long-running work or abort something the user changed their mind about.
+
+For a follow-up on v1.0, use a `message.taskId` previously returned by the agent. An unknown ID produces `TaskNotFoundError`.
+
+Both versions support `getTask(id, { historyLength })`. The client sends the optional `metadata` field only for v0.3 task queries.
 
 A2A v1.0 agents can also expose task listing:
 
@@ -102,7 +109,7 @@ The extended-card call requires the server to configure an authenticated extende
 
 ```ts
 await client.sendMessage({
-  message: { role: 'user', parts: [{ text: 'Hello' }] },
+  message: { messageId: crypto.randomUUID(), role: 'user', parts: [{ text: 'Hello' }] },
   configuration: {
     // Wait for the executor's result (the default when omitted).
     // false → acknowledge a persisted task without waiting for completion.
@@ -133,7 +140,7 @@ accepted status while the agent continues working:
 
 ```ts
 const accepted = await client.sendMessage({
-  message: { role: 'user', parts: [{ text: 'Prepare the asset archive' }] },
+  message: { messageId: crypto.randomUUID(), role: 'user', parts: [{ text: 'Prepare the asset archive' }] },
   configuration: { blocking: false },
 });
 if ('id' in accepted) {
@@ -148,8 +155,12 @@ Use `getTask()` to retrieve the latest persisted state and artifacts; it does no
 submit another message or start another execution. Intermediate output is visible
 when the host executor persists it; the default unary executor persists its result
 when execution finishes. A completed Task is distinct from having downloaded any
-files referenced by its artifacts. An `input-required` or `auth-required` result
-requires a continuation message using the Task ID.
+files referenced by its artifacts. To continue a persisted task that needs input,
+send a new message with its task ID. If A2X rejects the initial request during
+authentication, its `auth-required` reply describes a temporary challenge.
+Refresh credentials and resend the original message with its original message ID
+and task reference. The SDK does this automatically when the auth provider
+successfully refreshes credentials.
 
 The SDK client translates `blocking: false` to A2A v1.0
 `configuration.returnImmediately: true` for both JSON-RPC and HTTP+JSON. Raw v0.3
@@ -177,14 +188,13 @@ and reconciliation policy. See [server lifecycle limits](../agent/streaming.md#n
 ```ts
 await client.sendMessage({
   message: {
+    messageId: crypto.randomUUID(),
     role: 'user',
     parts: [
       { text: 'What does this image show?' },
       {
-        file: {
-          mimeType: 'image/png',
-          bytes: base64Png,    // or: uri: 'https://…'
-        },
+        mediaType: 'image/png',
+        raw: base64Png,
       },
     ],
   },

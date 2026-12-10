@@ -141,13 +141,7 @@ export class HttpJsonClientTransport implements A2XClientTransport {
     const response = await this._fetch(request, false);
     if (!response.ok) await throwHttpJsonError(response);
     if (response.status === 204) return null;
-    const value = (await response.json()) as Record<string, unknown>;
-    // SendMessageResponse is a oneof wrapper. Other unary operations return
-    // their resource directly.
-    if (request.method === A2A_METHODS.SEND_MESSAGE) {
-      return value.task ?? value.message ?? value;
-    }
-    return value;
+    return response.json();
   }
 
   async stream(request: ClientTransportRequest): Promise<Response> {

@@ -51,6 +51,7 @@ import { applyArtifactUpdate, cloneSnapshotValue, type TaskUpdate } from '../a2x
 import { JsonRpcRouter, type RouteContext } from './jsonrpc-router.js';
 import { isX402ExtensionUri } from '../x402/constants.js';
 import type { ResponseMapper } from '../a2x/response-mapper.js';
+import { wrapV10SendMessageResponse } from '../a2x/v10-response-mapper.js';
 import { ResponseMapperFactory } from '../a2x/response-mapper.js';
 import type { RequestContext, AuthResult } from '../types/auth.js';
 import type { Task } from '../types/task.js';
@@ -208,8 +209,9 @@ export class DefaultRequestHandler {
     // see a single method vocabulary. v0.3 spellings stay accepted on a
     // v1.0 server as a legacy-compat extension; a v0.3 server remains
     // strictly v0.3 and rejects v1.0 spellings with -32601.
+    const wireMethod = request.method;
     if (this.a2xServer.protocolVersion === '1.0') {
-      const canonical = V10_METHOD_TO_CANONICAL.get(request.method);
+      const canonical = V10_METHOD_TO_CANONICAL.get(wireMethod);
       if (canonical !== undefined) {
         request = { ...request, method: canonical };
       }
@@ -224,7 +226,11 @@ export class DefaultRequestHandler {
       if (isAsyncGenerator(result)) {
         return this._wrapStreamInJsonRpc(request.id, result);
       }
-      return { jsonrpc: '2.0', id: request.id, result };
+      return {
+        jsonrpc: '2.0',
+        id: request.id,
+        result: wireMethod === A2A_METHODS_V10.SEND_MESSAGE ? wrapV10SendMessageResponse(result) : result,
+      };
     } catch (err) {
       return this._toErrorResponse(request.id, err);
     }
@@ -542,10 +548,16 @@ export class DefaultRequestHandler {
     );
 
     // message/stream (SSE)
-    this.router.registerStreamMethod(
+    this.router.registerMethod(
       A2A_METHODS.STREAM_MESSAGE,
-      (params, _request, context) => {
+      async (params, _request, context) => {
         const sendParams = this._validateSendMessageParams(params);
+        const taskId = sendParams.message.taskId;
+        if (this.a2xServer.protocolVersion === '1.0' && typeof taskId === 'string' && taskId) {
+          // Report a missing task before the binding commits its SSE headers.
+          // Resolve again on iteration because callers can defer consuming the stream.
+          await this._getReferencedTask(taskId);
+        }
         return this._handleStreamMessage(sendParams, context);
       },
     );
@@ -629,12 +641,12 @@ export class DefaultRequestHandler {
    * setting `message.taskId`. When that points at a live task (not in a
    * terminal state) we reuse it so mid-task state (e.g. the x402
    * extension's `payment-required` → `payment-submitted` hand-off) is
-   * preserved; otherwise we create a fresh task.
+   * preserved. A v1.0 follow-up must reference an existing task.
    */
   private async _resolveTaskForMessage(params: SendMessageParams) {
     const messageTaskId = (params.message as { taskId?: unknown }).taskId;
     if (typeof messageTaskId === 'string' && messageTaskId.length > 0) {
-      const existing = await this.a2xServer.taskStore.getTask(messageTaskId);
+      const existing = await this._getReferencedTask(messageTaskId);
       if (existing && !TERMINAL_STATES.has(existing.status.state)) {
         return existing;
       }
@@ -643,6 +655,14 @@ export class DefaultRequestHandler {
       contextId: params.message.contextId,
       metadata: params.metadata,
     });
+  }
+
+  private async _getReferencedTask(taskId: string): Promise<Task | null> {
+    const existing = await this.a2xServer.taskStore.getTask(taskId);
+    if (!existing && this.a2xServer.protocolVersion === '1.0') {
+      throw new TaskNotFoundError(`Task not found: ${taskId}`);
+    }
+    return existing;
   }
 
   // ─── Private: Method Handlers ───

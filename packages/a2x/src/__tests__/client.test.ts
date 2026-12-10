@@ -13,6 +13,7 @@ import { parseSSEStream } from '../client/sse-parser.js';
 import { TaskState } from '../types/task.js';
 import {
   A2A_ERROR_CODES,
+  InvalidAgentResponseError,
   InvalidRequestError,
   MethodNotFoundError,
   TaskNotFoundError,
@@ -699,6 +700,86 @@ describe('A2XClient', () => {
       expect(task.status.state).toBe(TaskState.COMPLETED);
     });
 
+    it('reads the same v1.0 task from a SendMessage envelope and a bare GetTask result', async () => {
+      const wireTask = {
+        id: 'task-1',
+        contextId: 'ctx-1',
+        status: { state: 'TASK_STATE_COMPLETED' },
+        artifacts: [{ artifactId: 'file-1', parts: [{ raw: 'YWJj', filename: 'report.txt' }] }],
+      };
+      const fetch = vi.fn().mockImplementation(async (_url, init) => {
+        const { id, method } = JSON.parse(init.body);
+        const result = method === 'SendMessage' ? { task: wireTask } : wireTask;
+        return Response.json({ jsonrpc: '2.0', id, result });
+      });
+      const client = new A2XClient(V10_CARD, { fetch });
+
+      const sent = await client.sendMessage(createSendMessageParams('Hi'));
+      expect(sent).toEqual({ ...wireTask, status: { state: TaskState.COMPLETED } });
+      expect(await client.getTask(sent.id)).toEqual(sent);
+      expect(fetch.mock.calls.map(([, init]) => JSON.parse(init.body).method))
+        .toEqual(['SendMessage', 'GetTask']);
+    });
+
+    it.each([
+      ['JSONRPC', undefined],
+      ['HTTP+JSON', 'task-1'],
+    ] as const)('preserves a v1.0 direct message over %s', async (protocolBinding, taskId) => {
+      const card = {
+        ...V10_CARD,
+        supportedInterfaces: [{ ...V10_CARD.supportedInterfaces[0], protocolBinding }],
+      };
+      const message = {
+        messageId: 'reply-1',
+        contextId: 'ctx-1',
+        ...(taskId && { taskId }),
+        role: 'ROLE_AGENT',
+        parts: [{ text: 'Hello!' }],
+        metadata: { language: 'en' },
+      };
+      const result = { message };
+      const fetch = createMockFetch(protocolBinding === 'JSONRPC' ? createJsonRpcSuccess(result) : result);
+      const client = new A2XClient(card, { fetch });
+
+      expect(await client.sendMessage(createSendMessageParams('Hi'))).toEqual({
+        id: taskId ?? message.messageId,
+        contextId: message.contextId,
+        status: { state: TaskState.COMPLETED, message: { ...message, role: 'agent' } },
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      {},
+      { task: { id: 't1', status: { state: 'TASK_STATE_WORKING' } }, message: { messageId: 'm1' } },
+    ])('rejects a v1.0 send response with zero or multiple payloads', async (result) => {
+      const fetch = createMockFetch(createJsonRpcSuccess(result));
+      const client = new A2XClient(V10_CARD, { fetch });
+
+      await expect(client.sendMessage(createSendMessageParams('Hi')))
+        .rejects.toBeInstanceOf(InvalidAgentResponseError);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('preserves empty file bytes in a bare v0.3 direct message', async () => {
+      const reply = {
+        kind: 'message', role: 'agent', messageId: 'reply-1',
+        parts: [{ kind: 'file', file: { bytes: '', name: 'empty.txt' } }],
+      };
+      const fetch = createMockFetch(createJsonRpcSuccess(reply));
+      const client = new A2XClient(V03_CARD, { fetch });
+
+      const task = await client.sendMessage(createSendMessageParams('Hi'));
+      expect(task.id).toBe('reply-1');
+      expect(task.status).toEqual({
+        state: TaskState.COMPLETED,
+        message: {
+          role: 'agent', messageId: 'reply-1',
+          parts: [{ raw: '', filename: 'empty.txt' }],
+        },
+      });
+    });
+
     it('should send REST requests with media types, v1 roles, and tenant', async () => {
       const card: AgentCardV10 = {
         ...V10_CARD,
@@ -937,13 +1018,31 @@ describe('A2XClient', () => {
       );
       const client = new A2XClient(V03_CARD, { fetch: mockFetch });
 
-      const task = await client.getTask('task-1');
+      const metadata = { source: 'audit' };
+      const task = await client.getTask('task-1', { metadata });
       expect(task.id).toBe('task-1');
       expect(task.status.state).toBe(TaskState.COMPLETED);
 
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
       expect(body.method).toBe('tasks/get');
-      expect(body.params.id).toBe('task-1');
+      expect(body.params).toEqual({ id: 'task-1', metadata });
+    });
+
+    it.each(['JSONRPC', 'HTTP+JSON'])('omits metadata from v1.0 %s task queries', async (protocolBinding) => {
+      const wireTask = { id: 'task-1', status: { state: 'TASK_STATE_COMPLETED' } };
+      const fetch = createMockFetch(protocolBinding === 'JSONRPC' ? createJsonRpcSuccess(wireTask) : wireTask);
+      const client = new A2XClient({
+        ...V10_CARD,
+        supportedInterfaces: [{ ...V10_CARD.supportedInterfaces[0], protocolBinding }],
+      }, { fetch });
+      await client.getTask('task-1', { historyLength: 0, metadata: { source: 'audit' } });
+
+      const [url, init] = fetch.mock.calls[0];
+      if (protocolBinding === 'JSONRPC') {
+        expect(JSON.parse(init.body).params).toEqual({ id: 'task-1', historyLength: 0 });
+      } else {
+        expect(new URL(url).search).toBe('?historyLength=0');
+      }
     });
   });
 

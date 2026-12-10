@@ -23,6 +23,14 @@ import type {
   TaskPushNotificationConfig,
 } from '../types/jsonrpc.js';
 
+export function wrapV10SendMessageResponse(result: unknown): unknown {
+  const value = result as Record<string, unknown>;
+  if (value && typeof value === 'object' && 'status' in value && 'id' in value) {
+    return { task: value };
+  }
+  return { message: value };
+}
+
 export class V10ResponseMapper implements ResponseMapper {
   readonly version = '1.0';
 

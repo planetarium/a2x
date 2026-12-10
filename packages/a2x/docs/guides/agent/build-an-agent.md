@@ -46,6 +46,11 @@ toA2x(agent, {
 
 `defaultUrl` is the **public URL** other agents should use to reach you. In production this is your deployed domain; locally it's fine to use `localhost`. This value ends up on the AgentCard.
 
+On a v1.0 JSON-RPC endpoint, `SendMessage` returns the task in `result.task`, and
+`GetTask` returns the task directly in `result`. The legacy `message/send` method
+returns a bare task. If a v1.0 message references an unknown `taskId`, the server
+returns `TaskNotFoundError` before it creates a task or runs the agent.
+
 When `toA2x()` is too opinionated — e.g. you already have an Express app, you need custom middleware, or you want fine-grained control over the AgentCard — see [Manual Wiring](../advanced/manual-wiring.md).
 
 ## Verifying the agent is up
