@@ -61,7 +61,7 @@ jobs:
           # ad-hoc codesign (`codesign -s -`) as its post-build step. Apple
           # Silicon rejects unsigned Mach-O at exec time (SIGKILL / EBADEXEC),
           # so arm64 MUST be built here; x64 is built alongside for consistency.
-          - os: macos-14
+          - os: macos-15
             script: binaries:macos
             artifact: binaries-macos
             smoke_binary: packages/cli/binaries/a2x-macos-arm64
@@ -85,7 +85,7 @@ jobs:
         run: pnpm --filter @a2x/cli ${{ matrix.script }}
 
       - name: Verify macOS binaries are ad-hoc signed
-        if: matrix.os == 'macos-14'
+        if: runner.os == 'macOS'
         run: |
           for bin in packages/cli/binaries/a2x-macos-arm64 packages/cli/binaries/a2x-macos-x64; do
             if ! codesign -dv "$bin" 2>&1 | grep -q 'Signature=adhoc'; then
