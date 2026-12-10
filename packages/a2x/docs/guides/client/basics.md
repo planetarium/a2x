@@ -38,6 +38,7 @@ When the selected v1.0 interface declares `tenant`, the HTTP+JSON adapter uses t
 ```ts
 const task = await client.sendMessage({
   message: {
+    messageId: crypto.randomUUID(),
     role: 'user',
     parts: [{ text: 'Summarize the attached log.' }],
   },
@@ -46,6 +47,8 @@ const task = await client.sendMessage({
 console.log(task.status.state);           // 'completed'
 console.log(task.status.message?.parts);  // agent's reply parts
 ```
+
+Create a new `messageId` for each new message. Reuse that ID if retrying the same message. For JavaScript callers that omit the ID, the SDK generates one per send and reuses it across authentication retries.
 
 `sendMessage()` is **unary**: one request, one response. It blocks until the task completes (or fails).
 
@@ -61,6 +64,10 @@ const canceled = await client.cancelTask('task-abc123');
 ```
 
 `task-abc123` is the `id` from the task you previously submitted. This is how you poll long-running work or abort something the user changed their mind about.
+
+For a follow-up on v1.0, use a `message.taskId` previously returned by the agent. An unknown ID produces `TaskNotFoundError`.
+
+Both versions support `getTask(id, { historyLength })`. The client sends the optional `metadata` field only for v0.3 task queries.
 
 A2A v1.0 agents can also expose task listing:
 
@@ -102,7 +109,7 @@ The extended-card call requires the server to configure an authenticated extende
 
 ```ts
 await client.sendMessage({
-  message: { role: 'user', parts: [{ text: 'Hello' }] },
+  message: { messageId: crypto.randomUUID(), role: 'user', parts: [{ text: 'Hello' }] },
   configuration: {
     // Wait for the executor's result (the default when omitted).
     // false → acknowledge a persisted task without waiting for completion.
@@ -133,7 +140,7 @@ accepted status while the agent continues working:
 
 ```ts
 const accepted = await client.sendMessage({
-  message: { role: 'user', parts: [{ text: 'Prepare the asset archive' }] },
+  message: { messageId: crypto.randomUUID(), role: 'user', parts: [{ text: 'Prepare the asset archive' }] },
   configuration: { blocking: false },
 });
 if ('id' in accepted) {
@@ -177,14 +184,13 @@ and reconciliation policy. See [server lifecycle limits](../agent/streaming.md#n
 ```ts
 await client.sendMessage({
   message: {
+    messageId: crypto.randomUUID(),
     role: 'user',
     parts: [
       { text: 'What does this image show?' },
       {
-        file: {
-          mimeType: 'image/png',
-          bytes: base64Png,    // or: uri: 'https://…'
-        },
+        mediaType: 'image/png',
+        raw: base64Png,
       },
     ],
   },

@@ -222,12 +222,12 @@ const client = new A2XClient('https://agent.example.com/.well-known/agent.json',
 
 // Send a message
 const task = await client.sendMessage({
-  message: { role: 'user', parts: [{ text: 'Hello!' }] },
+  message: { messageId: crypto.randomUUID(), role: 'user', parts: [{ text: 'Hello!' }] },
 });
 
 // Stream a response
 for await (const event of client.sendMessageStream({
-  message: { role: 'user', parts: [{ text: 'Tell me a story' }] },
+  message: { messageId: crypto.randomUUID(), role: 'user', parts: [{ text: 'Tell me a story' }] },
 })) {
   console.log(event);
 }
@@ -418,7 +418,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 const client = new A2XClient(url, {
   x402: { signer: privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`) },
 });
-const task = await client.sendMessage({ message: { role: 'user', parts: [{ text: '...' }] } });
+const task = await client.sendMessage({ message: { messageId: crypto.randomUUID(), role: 'user', parts: [{ text: '...' }] } });
 ```
 
 Full guide: [docs/guides/advanced/x402-payments.md](./docs/guides/advanced/x402-payments.md).

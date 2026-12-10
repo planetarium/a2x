@@ -1418,6 +1418,11 @@ describe('A2XClient auth integration', () => {
     expect(task.id).toBe(TASK_RESULT.id);
     expect(task.status.state).toBe(TaskState.COMPLETED);
     expect(mockFetch).toHaveBeenCalledTimes(2);
+    const [firstId, retryId] = mockFetch.mock.calls.map(
+      ([, init]) => JSON.parse(init.body).params.message.messageId,
+    );
+    expect(firstId).toEqual(expect.any(String));
+    expect(retryId).toBe(firstId);
     const secondCallHeaders = mockFetch.mock.calls[1][1].headers;
     expect(secondCallHeaders['x-api-key']).toBe('new-key');
   });
@@ -1933,7 +1938,9 @@ describe('A2XClient auth integration', () => {
       cancel() { order.push('cancel'); },
     });
     let callCount = 0;
-    const mockFetch = vi.fn(async () => {
+    const ids: string[] = [];
+    const mockFetch = vi.fn(async (_url, init) => {
+      ids.push(JSON.parse(init.body).params.message.messageId);
       callCount += 1;
       if (callCount === 2) order.push('retry');
       const body = callCount === 1
@@ -1973,6 +1980,8 @@ describe('A2XClient auth integration', () => {
 
     expect(events).toHaveLength(1);
     expect(order).toEqual(['cancel', 'retry']);
+    expect(ids[0]).toEqual(expect.any(String));
+    expect(ids).toEqual([ids[0], ids[0]]);
   });
 
   it('rejects provide re-entry through the same client after an async boundary', async () => {

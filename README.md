@@ -145,12 +145,12 @@ const client = new A2XClient('https://agent.example.com');
 
 // Send messages
 const task = await client.sendMessage({
-  message: { role: 'user', parts: [{ text: 'Hello!' }] },
+  message: { messageId: crypto.randomUUID(), role: 'user', parts: [{ text: 'Hello!' }] },
 });
 
 // Or stream responses
 for await (const event of client.sendMessageStream({
-  message: { role: 'user', parts: [{ text: 'Tell me a story' }] },
+  message: { messageId: crypto.randomUUID(), role: 'user', parts: [{ text: 'Tell me a story' }] },
 })) {
   console.log(event);
 }

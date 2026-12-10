@@ -49,7 +49,7 @@ import { A2XClient } from '@a2x/sdk/client';
 const client = new A2XClient('http://localhost:4000/.well-known/agent.json');
 
 const task = await client.sendMessage({
-  message: { role: 'user', parts: [{ text: 'Say hi in three words.' }] },
+  message: { messageId: crypto.randomUUID(), role: 'user', parts: [{ text: 'Say hi in three words.' }] },
 });
 
 console.log(task.status.message?.parts);

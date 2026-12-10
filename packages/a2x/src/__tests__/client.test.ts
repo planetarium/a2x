@@ -1018,13 +1018,31 @@ describe('A2XClient', () => {
       );
       const client = new A2XClient(V03_CARD, { fetch: mockFetch });
 
-      const task = await client.getTask('task-1');
+      const metadata = { source: 'audit' };
+      const task = await client.getTask('task-1', { metadata });
       expect(task.id).toBe('task-1');
       expect(task.status.state).toBe(TaskState.COMPLETED);
 
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
       expect(body.method).toBe('tasks/get');
-      expect(body.params.id).toBe('task-1');
+      expect(body.params).toEqual({ id: 'task-1', metadata });
+    });
+
+    it.each(['JSONRPC', 'HTTP+JSON'])('omits metadata from v1.0 %s task queries', async (protocolBinding) => {
+      const wireTask = { id: 'task-1', status: { state: 'TASK_STATE_COMPLETED' } };
+      const fetch = createMockFetch(protocolBinding === 'JSONRPC' ? createJsonRpcSuccess(wireTask) : wireTask);
+      const client = new A2XClient({
+        ...V10_CARD,
+        supportedInterfaces: [{ ...V10_CARD.supportedInterfaces[0], protocolBinding }],
+      }, { fetch });
+      await client.getTask('task-1', { historyLength: 0, metadata: { source: 'audit' } });
+
+      const [url, init] = fetch.mock.calls[0];
+      if (protocolBinding === 'JSONRPC') {
+        expect(JSON.parse(init.body).params).toEqual({ id: 'task-1', historyLength: 0 });
+      } else {
+        expect(new URL(url).search).toBe('?historyLength=0');
+      }
     });
   });
 

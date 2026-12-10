@@ -9,7 +9,7 @@
  * a `protocolVersion: '0.3'` server must stay strictly v0.3 for method
  * names.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { A2XServer } from '../a2x/a2x-agent.js';
 import { AgentExecutor, StreamingMode } from '../a2x/agent-executor.js';
 import { InMemoryRunner } from '../runner/in-memory-runner.js';
@@ -76,34 +76,52 @@ function sendBody(method: string, role = 'user') {
 }
 
 type ErrorResult = { error?: { code: number; message: string } };
-type TaskResult = { result?: { id: string; status: { state: string } } };
+type WireTask = { id: string; status: { state: string } };
+type TaskResult = { result?: WireTask };
+type SendResult = { result: { task: WireTask } };
 
 describe('v1.0 JSON-RPC method names (spec a2a-v1.0 §9.4)', () => {
   it('dispatches SendMessage on a 1.0 server', async () => {
     const handler = new DefaultRequestHandler(buildServer('1.0'));
     const result = (await handler.handle(sendBody('SendMessage'), {
       headers: {},
-    })) as ErrorResult & TaskResult;
+    })) as ErrorResult & SendResult;
     expect(result.error).toBeUndefined();
-    expect(result.result!.status.state).toBe('TASK_STATE_COMPLETED');
+    expect(result.result.task.status.state).toBe('TASK_STATE_COMPLETED');
   });
 
   it('dispatches GetTask on a 1.0 server', async () => {
     const handler = new DefaultRequestHandler(buildServer('1.0'));
     const sent = (await handler.handle(sendBody('SendMessage'), {
       headers: {},
-    })) as TaskResult;
+    })) as SendResult;
     const result = (await handler.handle(
       {
         jsonrpc: '2.0',
         id: 2,
         method: 'GetTask',
-        params: { id: sent.result!.id },
+        params: { id: sent.result.task.id },
       },
       { headers: {} },
     )) as ErrorResult & TaskResult;
     expect(result.error).toBeUndefined();
-    expect(result.result!.id).toBe(sent.result!.id);
+    expect(result.result!.id).toBe(sent.result.task.id);
+  });
+
+  it.each(['SendMessage', 'SendStreamingMessage'])('rejects an unknown task before %s executes', async (method) => {
+    const agent = new EchoAgent();
+    const server = buildServer('1.0', { agent });
+    const create = vi.spyOn(server.taskStore, 'createTask');
+    const handler = new DefaultRequestHandler(server);
+    const request = sendBody(method, 'ROLE_USER');
+    const response = await handler.handle({
+      ...request,
+      params: { message: { ...request.params.message, taskId: 'missing' } },
+    });
+    const reply = Symbol.asyncIterator in response ? (await response.next()).value : response;
+    expect(reply).toMatchObject({ id: 1, error: { code: -32001 } });
+    expect(create).not.toHaveBeenCalled();
+    expect(agent.seenMessages).toHaveLength(0);
   });
 
   it('dispatches SendStreamingMessage as a stream on a 1.0 server', async () => {
@@ -172,7 +190,7 @@ describe('A2A-Extensions header (spec a2a-v1.0 §3.2.6)', () => {
     );
     const result = (await handler.handle(sendBody('SendMessage'), {
       headers: { 'a2a-extensions': X402_EXTENSION_URI },
-    })) as ErrorResult & TaskResult;
+    })) as ErrorResult & SendResult;
     expect(result.error).toBeUndefined();
     expect(result.result).toBeDefined();
   });
@@ -183,7 +201,7 @@ describe('A2A-Extensions header (spec a2a-v1.0 §3.2.6)', () => {
     );
     const result = (await handler.handle(sendBody('SendMessage'), {
       headers: { 'x-a2a-extensions': X402_EXTENSION_URI },
-    })) as ErrorResult & TaskResult;
+    })) as ErrorResult & SendResult;
     expect(result.error).toBeUndefined();
   });
 
@@ -226,7 +244,7 @@ describe('A2A-Version header (spec a2a-v1.0 §3.2.6 / §9.2)', () => {
     const handler = new DefaultRequestHandler(buildServer('1.0'));
     const result = (await handler.handle(sendBody('SendMessage'), {
       headers: { 'a2a-version': '1.0' },
-    })) as ErrorResult & TaskResult;
+    })) as ErrorResult & SendResult;
     expect(result.error).toBeUndefined();
   });
 
@@ -267,7 +285,7 @@ describe('A2A-Version header (spec a2a-v1.0 §3.2.6 / §9.2)', () => {
     const handler = new DefaultRequestHandler(buildServer('1.0'));
     const result = (await handler.handle(sendBody('SendMessage'), {
       headers: { 'a2a-version': '1.0.2' },
-    })) as ErrorResult & TaskResult;
+    })) as ErrorResult & SendResult;
     expect(result.error).toBeUndefined();
   });
 

@@ -470,6 +470,16 @@ function snapshotAuthSchemes(schemes: AuthScheme[]): AuthScheme[] {
   ) as AuthScheme);
 }
 
+// JavaScript callers can omit the ID. Allocate it once per logical send so
+// an authentication retry reuses the original message identity.
+function withMessageId(params: SendMessageParams): SendMessageParams {
+  if (params.message.messageId) return params;
+  return {
+    ...params,
+    message: { ...params.message, messageId: globalThis.crypto.randomUUID() },
+  };
+}
+
 // ─── A2XClient ───
 
 export class A2XClient {
@@ -544,6 +554,7 @@ export class A2XClient {
    */
   async sendMessage(params: SendMessageParams): Promise<Task> {
     this._assertNotAuthProviderReentry();
+    params = withMessageId(params);
     const first = await this._sendMessageOnce(params);
     if (!this._x402) return first;
     if (first.status.state !== 'input-required') return first;
@@ -658,6 +669,7 @@ export class A2XClient {
     signal?: AbortSignal,
   ): AsyncGenerator<TaskStatusUpdateEvent | TaskArtifactUpdateEvent> {
     this._assertNotAuthProviderReentry();
+    params = withMessageId(params);
     if (!this._x402) {
       yield* this._sendMessageStreamOnce(params, signal);
       return;
@@ -1204,7 +1216,7 @@ export class A2XClient {
     if (options?.historyLength !== undefined) {
       params.historyLength = options.historyLength;
     }
-    if (options?.metadata !== undefined) {
+    if (this._resolved!.version === '0.3' && options?.metadata !== undefined) {
       params.metadata = options.metadata;
     }
     const result = await this._callTransport(A2A_METHODS.GET_TASK, params);

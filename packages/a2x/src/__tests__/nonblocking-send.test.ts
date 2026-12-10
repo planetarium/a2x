@@ -102,9 +102,10 @@ describe('nonblocking message/send', () => {
           jsonrpc: '2.0', id: 1, method: binding === '0.3' ? 'message/send' : 'SendMessage', params,
         }), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(2000)]),
       });
-      const body = await response.json() as { task?: Task; result?: Task };
+      const body = await response.json();
       expect(response.status, JSON.stringify(body)).toBe(200);
-      const accepted = (body.task ?? body.result)!;
+      const accepted: Task = binding === 'http-json' ? body.task
+        : binding === '1.0' ? body.result.task : body.result;
       expect(accepted.id).toBe(f.taskId());
       expect(accepted.contextId).toBeTruthy();
       expect((await f.store.getTask(accepted.id))?.status.state).toBe(TaskState.WORKING);
@@ -186,7 +187,7 @@ describe('nonblocking message/send', () => {
         await new Promise<void>((resolve) => setImmediate(resolve));
         expect(returned).toBe(false);
       } finally { f.gate.release(); }
-      expect(((await pending).result as Task).status.state).toBe('TASK_STATE_COMPLETED');
+      expect((await pending).result).toMatchObject({ task: { status: { state: 'TASK_STATE_COMPLETED' } } });
     }
   });
 

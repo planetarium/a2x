@@ -1,6 +1,7 @@
 /** A2A v1.0 HTTP+JSON/REST protocol binding. */
 
-import type { DefaultRequestHandler, OperationResult } from './request-handler.js';
+import { wrapV10SendMessageResponse } from '../a2x/v10-response-mapper.js';
+import type { DefaultRequestHandler } from './request-handler.js';
 import type { RequestContext } from '../types/auth.js';
 import { A2A_METHODS } from '../types/jsonrpc.js';
 import type { A2AError } from '../types/errors.js';
@@ -94,7 +95,7 @@ export class HttpJsonRequestHandler {
       const body = route.stream
         ? wrapRestStream(result as AsyncGenerator<unknown>)
         : route.wrapSendResponse
-          ? wrapSendResponse(result)
+          ? wrapV10SendMessageResponse(result)
           : route.emptyResponse
             ? {}
             : result;
@@ -244,14 +245,6 @@ export function validateHttpJsonContentType(request: HttpJsonRequest): void {
       `HTTP+JSON requests require ${A2A_HTTP_JSON_MEDIA_TYPE} or application/json`,
     );
   }
-}
-
-function wrapSendResponse(result: OperationResult): unknown {
-  const value = result as Record<string, unknown>;
-  if (value && typeof value === 'object' && 'status' in value && 'id' in value) {
-    return { task: value };
-  }
-  return { message: value };
 }
 
 async function* wrapRestStream(

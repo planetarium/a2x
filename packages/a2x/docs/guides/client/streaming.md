@@ -11,6 +11,7 @@ const client = new A2XClient('https://agent.example.com/.well-known/agent.json')
 
 for await (const event of client.sendMessageStream({
   message: {
+    messageId: crypto.randomUUID(),
     role: 'user',
     parts: [{ text: 'Write a short story about a robot.' }],
   },
