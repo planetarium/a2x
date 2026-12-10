@@ -548,10 +548,16 @@ export class DefaultRequestHandler {
     );
 
     // message/stream (SSE)
-    this.router.registerStreamMethod(
+    this.router.registerMethod(
       A2A_METHODS.STREAM_MESSAGE,
-      (params, _request, context) => {
+      async (params, _request, context) => {
         const sendParams = this._validateSendMessageParams(params);
+        const taskId = sendParams.message.taskId;
+        if (this.a2xServer.protocolVersion === '1.0' && typeof taskId === 'string' && taskId) {
+          // Report a missing task before the binding commits its SSE headers.
+          // Resolve again on iteration because callers can defer consuming the stream.
+          await this._getReferencedTask(taskId);
+        }
         return this._handleStreamMessage(sendParams, context);
       },
     );
@@ -640,10 +646,7 @@ export class DefaultRequestHandler {
   private async _resolveTaskForMessage(params: SendMessageParams) {
     const messageTaskId = (params.message as { taskId?: unknown }).taskId;
     if (typeof messageTaskId === 'string' && messageTaskId.length > 0) {
-      const existing = await this.a2xServer.taskStore.getTask(messageTaskId);
-      if (!existing && this.a2xServer.protocolVersion === '1.0') {
-        throw new TaskNotFoundError(`Task not found: ${messageTaskId}`);
-      }
+      const existing = await this._getReferencedTask(messageTaskId);
       if (existing && !TERMINAL_STATES.has(existing.status.state)) {
         return existing;
       }
@@ -652,6 +655,14 @@ export class DefaultRequestHandler {
       contextId: params.message.contextId,
       metadata: params.metadata,
     });
+  }
+
+  private async _getReferencedTask(taskId: string): Promise<Task | null> {
+    const existing = await this.a2xServer.taskStore.getTask(taskId);
+    if (!existing && this.a2xServer.protocolVersion === '1.0') {
+      throw new TaskNotFoundError(`Task not found: ${taskId}`);
+    }
+    return existing;
   }
 
   // ─── Private: Method Handlers ───

@@ -118,8 +118,7 @@ describe('v1.0 JSON-RPC method names (spec a2a-v1.0 §9.4)', () => {
       ...request,
       params: { message: { ...request.params.message, taskId: 'missing' } },
     });
-    const reply = Symbol.asyncIterator in response ? (await response.next()).value : response;
-    expect(reply).toMatchObject({ id: 1, error: { code: -32001 } });
+    expect(response).toMatchObject({ id: 1, error: { code: -32001 } });
     expect(create).not.toHaveBeenCalled();
     expect(agent.seenMessages).toHaveLength(0);
   });

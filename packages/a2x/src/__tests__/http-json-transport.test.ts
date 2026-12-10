@@ -304,6 +304,26 @@ describe('A2A v1.0 HTTP+JSON transport', () => {
     });
   });
 
+  it('rejects an unknown streaming task before sending SSE headers', async () => {
+    const params = message('follow up');
+    const followup = { message: { ...params.message, taskId: 'missing-stream-task' } };
+    const response = await fetch(`${baseUrl}/a2a/message:stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/a2a+json',
+        Accept: 'text/event-stream',
+        'x-api-key': 'secret-123',
+      },
+      body: JSON.stringify(followup),
+    });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      error: { status: 'NOT_FOUND', details: [expect.objectContaining({ reason: 'TASK_NOT_FOUND' })] },
+    });
+    await expect(client.sendMessageStream(followup).next()).rejects.toBeInstanceOf(TaskNotFoundError);
+  });
+
   it('maps google.rpc.Status errors back to typed A2A errors', async () => {
     await expect(client.getTask('missing-task')).rejects.toBeInstanceOf(
       TaskNotFoundError,

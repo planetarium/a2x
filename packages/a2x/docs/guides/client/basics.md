@@ -155,8 +155,12 @@ Use `getTask()` to retrieve the latest persisted state and artifacts; it does no
 submit another message or start another execution. Intermediate output is visible
 when the host executor persists it; the default unary executor persists its result
 when execution finishes. A completed Task is distinct from having downloaded any
-files referenced by its artifacts. An `input-required` or `auth-required` result
-requires a continuation message using the Task ID.
+files referenced by its artifacts. To continue a persisted task that needs input,
+send a new message with its task ID. If A2X rejects the initial request during
+authentication, its `auth-required` reply describes a temporary challenge.
+Refresh credentials and resend the original message with its original message ID
+and task reference. The SDK does this automatically when the auth provider
+successfully refreshes credentials.
 
 The SDK client translates `blocking: false` to A2A v1.0
 `configuration.returnImmediately: true` for both JSON-RPC and HTTP+JSON. Raw v0.3
