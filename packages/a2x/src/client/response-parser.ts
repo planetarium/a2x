@@ -52,7 +52,7 @@ function normalizeV03Part(part: Record<string, unknown>): Record<string, unknown
     const file = stripped.file as Record<string, unknown>;
     const result: Record<string, unknown> = {};
     if (file.uri) result.url = file.uri;
-    if (file.bytes) result.raw = file.bytes;
+    if (typeof file.bytes === 'string') result.raw = file.bytes;
     if (file.mimeType) result.mediaType = file.mimeType;
     if (file.name) result.filename = file.name;
     if (stripped.metadata) result.metadata = stripped.metadata;

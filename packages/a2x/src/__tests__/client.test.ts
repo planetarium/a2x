@@ -761,10 +761,10 @@ describe('A2XClient', () => {
       expect(fetch).toHaveBeenCalledTimes(1);
     });
 
-    it('normalizes a bare v0.3 direct message and its file part', async () => {
+    it('preserves empty file bytes in a bare v0.3 direct message', async () => {
       const reply = {
         kind: 'message', role: 'agent', messageId: 'reply-1',
-        parts: [{ kind: 'file', file: { bytes: 'YWJj', name: 'report.txt' } }],
+        parts: [{ kind: 'file', file: { bytes: '', name: 'empty.txt' } }],
       };
       const fetch = createMockFetch(createJsonRpcSuccess(reply));
       const client = new A2XClient(V03_CARD, { fetch });
@@ -775,7 +775,7 @@ describe('A2XClient', () => {
         state: TaskState.COMPLETED,
         message: {
           role: 'agent', messageId: 'reply-1',
-          parts: [{ raw: 'YWJj', filename: 'report.txt' }],
+          parts: [{ raw: '', filename: 'empty.txt' }],
         },
       });
     });
