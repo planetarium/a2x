@@ -1,5 +1,11 @@
 # @a2x/sdk
 
+## 0.25.3
+
+### Patch Changes
+
+- [#273](https://github.com/planetarium/a2x/pull/273) [`f93804d`](https://github.com/planetarium/a2x/commit/f93804d9ad55532048f5dd2ee79fa3e60efdbdf1) Thanks [@longfin](https://github.com/longfin)! - Remove the unused Zod 3 peer dependency so `npm install @a2x/sdk` succeeds when npm selects Zod 4 for optional integrations.
+
 ## 0.25.2
 
 ### Patch Changes
