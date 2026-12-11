@@ -63,13 +63,9 @@
     "@x402/core": ">=2.20.0 <3",
     "@x402/evm": ">=2.20.0 <3",
     "openai": ">=4.0.0",
-    "viem": ">=2.21.0",
-    "zod": "^3.0.0"
+    "viem": ">=2.21.0"
   },
   "peerDependenciesMeta": {
-    "zod": {
-      "optional": true
-    },
     "@anthropic-ai/sdk": {
       "optional": true
     },

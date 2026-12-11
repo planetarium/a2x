@@ -26,6 +26,7 @@ npm install @a2x/sdk
 # Download the latest tarball from https://github.com/planetarium/a2x/releases
 ```
 
+The SDK itself does not require Zod.
 The optional x402 integration requires `@x402/core` and `@x402/evm`
 `>=2.20.0 <3`.
 
@@ -132,7 +133,7 @@ getAgentCard()
 
 | Pattern | Description |
 |---|---|
-| `FunctionTool` | Wrap any async function as an agent tool (with Zod schema) |
+| `FunctionTool` | Wrap an async function as an agent tool with a JSON Schema for its arguments |
 | `AgentTool` | Use another agent as a callable tool |
 
 ## Client SDK

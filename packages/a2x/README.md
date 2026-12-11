@@ -28,7 +28,7 @@ A self-contained TypeScript SDK for building [A2A (Agent-to-Agent)](https://a2a-
 npm install @a2x/sdk
 ```
 
-Install the LLM provider SDK you plan to use:
+The SDK itself does not require Zod. Install the LLM provider SDK you plan to use:
 
 ```bash
 # Pick one (or more)
